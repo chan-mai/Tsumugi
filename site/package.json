@@ -14,27 +14,27 @@
     "@headlessui/vue": "^1.7.23",
     "@nuxt/content": "^3.17.0",
     "@nuxtjs/color-mode": "^4.1.0",
-    "@nuxtjs/i18n": "^10.6.0",
+    "@nuxtjs/i18n": "^10.7.0",
     "@tailwindcss/vite": "^4.3.5",
     "gsap": "^3.15.1",
-    "kiso.css": "^1.2.4",
-    "nuxt": "^4.7.0",
+    "kiso.css": "^1.2.5",
+    "nuxt": "^4.7.1",
     "remark-breaks": "^4.0.0",
     "shiki": "^4.6.0",
     "tailwindcss": "^4.3.5",
     "three": "^0.187.0",
     "vue": "^3.5.46",
-    "vue-router": "^5.5.1"
+    "vue-router": "^5.6.0"
   },
   "devDependencies": {
-    "@anthropic-ai/sdk": "^1.13.0",
-    "@nuxt/fonts": "^1.2.0",
+    "@anthropic-ai/sdk": "^1.15.0",
+    "@nuxt/fonts": "^1.2.2",
     "@takumi-rs/core": "^2.22.1",
     "@types/three": "^0.187.0",
     "github-slugger": "^2.0.0",
-    "nuxt-og-image": "^7.2.0",
+    "nuxt-og-image": "^7.3.0",
     "typescript": "^6.0.3",
     "vue-tsc": "^3.3.14",
-    "wrangler": "^4.167.0"
+    "wrangler": "^4.169.1"
   }
 }
