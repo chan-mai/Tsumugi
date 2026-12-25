@@ -18,23 +18,23 @@
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.1.5",
-    "@floating-ui/vue": "^2.0.1",
+    "@floating-ui/vue": "^2.0.2",
     "@headlessui/vue": "^1.7.23",
-    "@lucide/vue": "^1.91.0",
+    "@lucide/vue": "^1.94.0",
     "@vue-flow/core": "^1.48.2",
     "@vueuse/core": "^15.1.0",
     "@vueuse/router": "^15.1.0",
     "kiso.css": "^1.2.5",
-    "vue": "^3.5.47",
-    "vue-i18n": "^11.5.0",
-    "vue-router": "^5.7.1"
+    "vue": "^3.5.48",
+    "vue-i18n": "^11.5.3",
+    "vue-router": "^5.7.6"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "@vitejs/plugin-vue": "^6.1.1",
+    "@vitejs/plugin-vue": "^6.1.2",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
-    "vite": "^8.4.3",
+    "vite": "^8.4.5",
     "vite-plugin-singlefile": "^2.3.4"
   }
 }
