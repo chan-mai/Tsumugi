@@ -21,7 +21,7 @@
     "@cloudflare/vitest-plugin": "^1.11.3",
     "@types/node": "^26.6.12",
     "concurrently": "^10.1.0",
-    "fast-check": "^4.11.0",
+    "fast-check": "^5.0.1",
     "oxfmt": "^0.83.0",
     "oxlint": "^1.98.0",
     "oxlint-tsgolint": "^7.0.2009",
