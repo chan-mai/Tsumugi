@@ -12,6 +12,8 @@ import type { ScheduleMutationResult, ScheduleTriggerResult, ScheduleView } from
 
 const POLL_MS = 5 * 60 * 1000;
 const PING_MS = 60_000;
+// job shardの自動alarm抑止
+const JOB_SHARD_NOW = 4_000_000_000_000;
 
 // 過去予定は固定時計と無関係にalarm即発火、未来に配置
 // ジョブIDは予定時刻から確定、テストごとに日を分けて衝突回避
@@ -62,7 +64,9 @@ const queue = { send: async () => {}, sendBatch: async () => {} };
 async function installQueues(): Promise<void> {
 	for (const binding of BINDINGS) {
 		await runInDurableObject(shard(binding), instance => {
-			(instance as unknown as { env: { TSUMUGI_QUEUE: unknown } }).env.TSUMUGI_QUEUE = queue;
+			const shardInternals = instance as unknown as { clock: Clock; env: { TSUMUGI_QUEUE: unknown } };
+			shardInternals.clock = { now: () => JOB_SHARD_NOW };
+			shardInternals.env.TSUMUGI_QUEUE = queue;
 		});
 	}
 }
