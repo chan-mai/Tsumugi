@@ -4,7 +4,6 @@ import { embedJobId } from '../../src/core/ids.js';
 
 import type { SettledNotice, SettledTarget } from '../../src/core/types.js';
 import type { Clock } from '../../src/do/clock.js';
-import type { DispatchMessage } from '../../src/do/job-shard.js';
 import type { JobRepo } from '../../src/do/repo.js';
 import type { StartResult } from '../../src/do/run.js';
 
@@ -23,15 +22,10 @@ const internals = (instance: unknown) => instance as ShardInternals;
 const shard = (name: string) => env.JOB_SHARD.get(env.JOB_SHARD.idFromName(name));
 
 // 実キューはconsumer実行で状態変化
-async function install(name: string, sent: DispatchMessage[] = []): Promise<void> {
+async function install(name: string): Promise<void> {
 	await runInDurableObject(shard(name), instance => {
 		internals(instance).clock = { now: () => T0 };
-		internals(instance).env.TSUMUGI_QUEUE = {
-			send: async (body: DispatchMessage) => void sent.push(body),
-			sendBatch: async (batch: Iterable<{ body: DispatchMessage }>) => {
-				for (const m of batch) sent.push(m.body);
-			},
-		};
+		internals(instance).env.TSUMUGI_QUEUE = { send: async () => {}, sendBatch: async () => {} };
 	});
 }
 
@@ -40,12 +34,6 @@ const payloadOf = (shardName: string, jobId: string) =>
 		const row = internals(instance).repo.find(jobId);
 		return row ? (JSON.parse(row.payload) as SettledNotice) : undefined;
 	});
-
-const firstJobIdOf = (sent: DispatchMessage[]) => {
-	const [message] = sent;
-	if (message === undefined) throw new Error('dispatched message is missing');
-	return message.jobId;
-};
 
 const noticeIdOf = (jobId: string, attempts: number, state: string) => `${TARGET}#0:settled-${embedJobId(jobId)}-${attempts}-${state}`;
 
@@ -72,13 +60,12 @@ const targetOf = (name: string) =>
 
 describe('終端に達したジョブの通知(#96)', () => {
 	it('COMPLETEDを対象にすると完了を通知先へ投入する', async () => {
-		const sent: DispatchMessage[] = [];
-		await install('SET1#0', sent);
+		await install('SET1#0');
 		await configure('SET1#0', ['COMPLETED']);
 
 		const jobId = await shard('SET1#0').enqueue({ binding: 'SET1', payload: {}, maxAttempts: 1 });
 		await runDurableObjectAlarm(shard('SET1#0'));
-		await shard('SET1#0').report(firstJobIdOf(sent), { ok: true, result: { greeting: 'hi' } });
+		await shard('SET1#0').report(jobId, { ok: true, result: { greeting: 'hi' } });
 		await runDurableObjectAlarm(shard('SET1#0'));
 
 		const notice = await payloadOf(`${TARGET}#0`, noticeIdOf(jobId, 1, 'completed'));
@@ -97,14 +84,13 @@ describe('終端に達したジョブの通知(#96)', () => {
 	});
 
 	it('statesに無い終端は記録も投入もしない', async () => {
-		const sent: DispatchMessage[] = [];
-		await install('SET2#0', sent);
+		await install('SET2#0');
 		await configure('SET2#0', ['FAILED']);
 		const before = await countOf(`${TARGET}#0`);
 
-		await shard('SET2#0').enqueue({ binding: 'SET2', payload: {}, maxAttempts: 1 });
+		const jobId = await shard('SET2#0').enqueue({ binding: 'SET2', payload: {}, maxAttempts: 1 });
 		await runDurableObjectAlarm(shard('SET2#0'));
-		await shard('SET2#0').report(firstJobIdOf(sent), { ok: true });
+		await shard('SET2#0').report(jobId, { ok: true });
 		await runDurableObjectAlarm(shard('SET2#0'));
 
 		expect(await settledRowsOf('SET2#0')).toBe(0);
@@ -112,13 +98,12 @@ describe('終端に達したジョブの通知(#96)', () => {
 	});
 
 	it('onFailureと併用すると失敗は両方の宛先へ届く', async () => {
-		const sent: DispatchMessage[] = [];
-		await install('SET3#0', sent);
+		await install('SET3#0');
 		await shard('SET3#0').configure({ failureBinding: FAILURE, settled: { binding: TARGET, states: ['FAILED'] } });
 
 		const jobId = await shard('SET3#0').enqueue({ binding: 'SET3', payload: {}, maxAttempts: 1 });
 		await runDurableObjectAlarm(shard('SET3#0'));
-		await shard('SET3#0').report(firstJobIdOf(sent), { ok: false, error: 'boom' });
+		await shard('SET3#0').report(jobId, { ok: false, error: 'boom' });
 		await runDurableObjectAlarm(shard('SET3#0'));
 
 		expect(await payloadOf(`${TARGET}#0`, noticeIdOf(jobId, 1, 'failed'))).toMatchObject({ jobId, state: 'FAILED' });
@@ -127,14 +112,13 @@ describe('終端に達したジョブの通知(#96)', () => {
 
 	it('宛先自身の遷移は記録しない', async () => {
 		// COMPLETED対象時は通知ジョブの完了で次の通知が無限に発生
-		const sent: DispatchMessage[] = [];
-		await install(`${TARGET}#0`, sent);
+		await install(`${TARGET}#0`);
 		await configure(`${TARGET}#0`, ['COMPLETED', 'FAILED']);
 		const before = await countOf(`${TARGET}#0`);
 
-		await shard(`${TARGET}#0`).enqueue({ binding: TARGET, payload: {}, maxAttempts: 1 });
+		const jobId = await shard(`${TARGET}#0`).enqueue({ binding: TARGET, payload: {}, maxAttempts: 1 });
 		await runDurableObjectAlarm(shard(`${TARGET}#0`));
-		await shard(`${TARGET}#0`).report(firstJobIdOf(sent), { ok: true });
+		await shard(`${TARGET}#0`).report(jobId, { ok: true });
 		await runDurableObjectAlarm(shard(`${TARGET}#0`));
 
 		// 投入1件のみ増加, その完了から新規通知なし
@@ -144,27 +128,25 @@ describe('終端に達したジョブの通知(#96)', () => {
 
 	it('onFailure宛先の遷移は投入しない', async () => {
 		// 失敗通知ジョブの終端を通知すると2宛先の相互連鎖が発生
-		const sent: DispatchMessage[] = [];
-		await install(`${FAILURE}#0`, sent);
+		await install(`${FAILURE}#0`);
 		await shard(`${FAILURE}#0`).configure({ failureBinding: FAILURE, settled: { binding: TARGET, states: ['FAILED'] } });
 		const before = await countOf(`${TARGET}#0`);
 
-		await shard(`${FAILURE}#0`).enqueue({ binding: FAILURE, payload: {}, maxAttempts: 1 });
+		const jobId = await shard(`${FAILURE}#0`).enqueue({ binding: FAILURE, payload: {}, maxAttempts: 1 });
 		await runDurableObjectAlarm(shard(`${FAILURE}#0`));
-		await shard(`${FAILURE}#0`).report(firstJobIdOf(sent), { ok: false, error: 'notification failed' });
+		await shard(`${FAILURE}#0`).report(jobId, { ok: false, error: 'notification failed' });
 		await runDurableObjectAlarm(shard(`${FAILURE}#0`));
 
 		expect(await countOf(`${TARGET}#0`)).toBe(before);
 	});
 
 	it('設定前の遷移は記録しない', async () => {
-		const sent: DispatchMessage[] = [];
-		await install('SET4#0', sent);
+		await install('SET4#0');
 		const before = await countOf(`${TARGET}#0`);
 
-		await shard('SET4#0').enqueue({ binding: 'SET4', payload: {}, maxAttempts: 1 });
+		const jobId = await shard('SET4#0').enqueue({ binding: 'SET4', payload: {}, maxAttempts: 1 });
 		await runDurableObjectAlarm(shard('SET4#0'));
-		await shard('SET4#0').report(firstJobIdOf(sent), { ok: false, error: 'boom' });
+		await shard('SET4#0').report(jobId, { ok: false, error: 'boom' });
 		await runDurableObjectAlarm(shard('SET4#0'));
 
 		expect(await settledRowsOf('SET4#0')).toBe(0);
@@ -172,29 +154,27 @@ describe('終端に達したジョブの通知(#96)', () => {
 	});
 
 	it('設定の解除が届くと通知しなくなる', async () => {
-		const sent: DispatchMessage[] = [];
-		await install('SET5#0', sent);
-		await shard('SET5#0').enqueueMany([{ binding: 'SET5', payload: {}, maxAttempts: 1 }], {
+		await install('SET5#0');
+		const [jobId] = await shard('SET5#0').enqueueMany([{ binding: 'SET5', payload: {}, maxAttempts: 1 }], {
 			settled: { binding: TARGET, states: ['FAILED'] },
 		});
 		await shard('SET5#0').enqueueMany([{ binding: 'SET5', payload: {}, maxAttempts: 1 }], { settled: null });
 		const before = await countOf(`${TARGET}#0`);
 
 		await runDurableObjectAlarm(shard('SET5#0'));
-		await shard('SET5#0').report(firstJobIdOf(sent), { ok: false, error: 'boom' });
+		await shard('SET5#0').report(jobId as string, { ok: false, error: 'boom' });
 		await runDurableObjectAlarm(shard('SET5#0'));
 
 		expect(await countOf(`${TARGET}#0`)).toBe(before);
 	});
 
 	it('同じ通知を二度積んでも投入は増えない', async () => {
-		const sent: DispatchMessage[] = [];
-		await install('SET6#0', sent);
+		await install('SET6#0');
 		await configure('SET6#0', ['COMPLETED']);
 
 		const jobId = await shard('SET6#0').enqueue({ binding: 'SET6', payload: {}, maxAttempts: 1 });
 		await runDurableObjectAlarm(shard('SET6#0'));
-		await shard('SET6#0').report(firstJobIdOf(sent), { ok: true });
+		await shard('SET6#0').report(jobId, { ok: true });
 		await runDurableObjectAlarm(shard('SET6#0'));
 		const after = await countOf(`${TARGET}#0`);
 
@@ -214,8 +194,7 @@ describe('終端に達したジョブの通知(#96)', () => {
 
 	it('リトライ後の別の終端は別の通知として届く', async () => {
 		// attempts同値でもIDに状態を含め, STALLED後のCANCELLEDも個別通知
-		const sent: DispatchMessage[] = [];
-		await install('SET7#0', sent);
+		await install('SET7#0');
 		await configure('SET7#0', ['STALLED', 'CANCELLED']);
 
 		// at-most-onceは二重実行回避でSTALLED停止(ADR-0007)
@@ -241,13 +220,12 @@ describe('終端に達したジョブの通知(#96)', () => {
 	});
 
 	it('結果の無い完了はresultがnullになる', async () => {
-		const sent: DispatchMessage[] = [];
-		await install('SET8#0', sent);
+		await install('SET8#0');
 		await configure('SET8#0', ['COMPLETED']);
 
 		const jobId = await shard('SET8#0').enqueue({ binding: 'SET8', payload: {}, maxAttempts: 1 });
 		await runDurableObjectAlarm(shard('SET8#0'));
-		await shard('SET8#0').report(firstJobIdOf(sent), { ok: true });
+		await shard('SET8#0').report(jobId, { ok: true });
 		await runDurableObjectAlarm(shard('SET8#0'));
 
 		expect(await payloadOf(`${TARGET}#0`, noticeIdOf(jobId, 1, 'completed'))).toMatchObject({ jobId, result: null });
