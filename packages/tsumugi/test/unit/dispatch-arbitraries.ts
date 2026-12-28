@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 
 import type { Bucket, JobView, KeyBuckets, Policy, DispatchInput } from '../../src/core/types.js';
 
