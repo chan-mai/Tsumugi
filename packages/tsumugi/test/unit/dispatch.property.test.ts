@@ -1,4 +1,4 @@
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { planDispatch } from '../../src/core/dispatch.js';
 import { canTransition } from '../../src/core/transitions.js';
@@ -20,8 +20,8 @@ function inFlightAfterReap(input: DispatchInput, decisions: Decision[]): number 
 }
 
 describe('planDispatch()の不変条件', () => {
-	it('dispatch数が同時実行の空き数を超えない', () => {
-		fc.assert(
+	it('dispatch数が同時実行の空き数を超えない', async () => {
+		await fc.assert(
 			fc.property(dispatchInput, input => {
 				const out = planDispatch(input);
 				const slots = Math.max(0, input.policy.concurrency - inFlightAfterReap(input, out.decisions));
@@ -31,8 +31,8 @@ describe('planDispatch()の不変条件', () => {
 		);
 	});
 
-	it('どのキーもperKeyConcurrencyと既存数の大きい方を超えない', () => {
-		fc.assert(
+	it('どのキーもperKeyConcurrencyと既存数の大きい方を超えない', async () => {
+		await fc.assert(
 			fc.property(dispatchInput, input => {
 				const out = planDispatch(input);
 				const reaped = new Set(out.decisions.filter(d => d.type !== 'dispatch').map(d => d.id));
@@ -61,8 +61,8 @@ describe('planDispatch()の不変条件', () => {
 		);
 	});
 
-	it('トークンが保存され非負, rate無しなら常にInfinity', () => {
-		fc.assert(
+	it('トークンが保存され非負, rate無しなら常にInfinity', async () => {
+		await fc.assert(
 			fc.property(dispatchInput, input => {
 				const out = planDispatch(input);
 				const rate = input.policy.rate;
@@ -73,8 +73,8 @@ describe('planDispatch()の不変条件', () => {
 		);
 	});
 
-	it('各キーのdispatch数が補充後のキー別トークンを超えない', () => {
-		fc.assert(
+	it('各キーのdispatch数が補充後のキー別トークンを超えない', async () => {
+		await fc.assert(
 			fc.property(dispatchInput, input => {
 				const rate = input.policy.perKeyRate;
 				if (rate === null) return;
@@ -97,8 +97,8 @@ describe('planDispatch()の不変条件', () => {
 		);
 	});
 
-	it('出力のキー別バケットに上限到達のキーが残らない, perKeyRate無しなら空', () => {
-		fc.assert(
+	it('出力のキー別バケットに上限到達のキーが残らない, perKeyRate無しなら空', async () => {
+		await fc.assert(
 			fc.property(dispatchInput, input => {
 				const out = planDispatch(input);
 				const rate = input.policy.perKeyRate;
@@ -112,8 +112,8 @@ describe('planDispatch()の不変条件', () => {
 		);
 	});
 
-	it('1ジョブに2つの決定が出ない', () => {
-		fc.assert(
+	it('1ジョブに2つの決定が出ない', async () => {
+		await fc.assert(
 			fc.property(dispatchInput, input => {
 				const ids = planDispatch(input).decisions.map(d => d.id);
 				expect(new Set(ids).size).toBe(ids.length);
@@ -122,7 +122,7 @@ describe('planDispatch()の不変条件', () => {
 		);
 	});
 
-	it('全ての決定が合法な状態遷移', () => {
+	it('全ての決定が合法な状態遷移', async () => {
 		const target: Record<Decision['type'], JobState> = {
 			dispatch: 'QUEUED',
 			expire: 'CANCELLED',
@@ -131,7 +131,7 @@ describe('planDispatch()の不変条件', () => {
 			fail: 'FAILED',
 			cancel: 'CANCELLED',
 		};
-		fc.assert(
+		await fc.assert(
 			fc.property(dispatchInput, input => {
 				const out = planDispatch(input);
 				const byId = activeById(input);
@@ -145,8 +145,8 @@ describe('planDispatch()の不変条件', () => {
 		);
 	});
 
-	it('入力を変更しない', () => {
-		fc.assert(
+	it('入力を変更しない', async () => {
+		await fc.assert(
 			fc.property(dispatchInput, input => {
 				const snapshot = structuredClone(input);
 				planDispatch(input);
@@ -156,8 +156,8 @@ describe('planDispatch()の不変条件', () => {
 		);
 	});
 
-	it('決定的で, jobsの並べ替えでdispatchのid集合が変わらない', () => {
-		fc.assert(
+	it('決定的で, jobsの並べ替えでdispatchのid集合が変わらない', async () => {
+		await fc.assert(
 			fc.property(dispatchInput, fc.integer(), (input, seed) => {
 				const first = planDispatch(input);
 				expect(planDispatch(input)).toEqual(first);
@@ -170,9 +170,9 @@ describe('planDispatch()の不変条件', () => {
 		);
 	});
 
-	it('dispatchの決定が独立な参照モデルと一致する', () => {
+	it('dispatchの決定が独立な参照モデルと一致する', async () => {
 		// 上限のみの検査では上限を広げる変異の検出漏れ, 期待結果を独立に算出し全体を照合
-		fc.assert(
+		await fc.assert(
 			fc.property(dispatchInput, input => {
 				const actual = dispatches(planDispatch(input).decisions).map(d => d.id);
 				expect(actual).toEqual(expectedDispatchIds(input));
@@ -181,9 +181,9 @@ describe('planDispatch()の不変条件', () => {
 		);
 	});
 
-	it('dispatch, expire, cancel以外の決定があればnextAlarmAtはnowになる', () => {
+	it('dispatch, expire, cancel以外の決定があればnextAlarmAtはnowになる', async () => {
 		// expireとcancelは同じtickで遷移が完結, 続きのtickの要求なし
-		fc.assert(
+		await fc.assert(
 			fc.property(dispatchInput, input => {
 				const out = planDispatch(input);
 				const continues = out.decisions.some(d => d.type !== 'dispatch' && d.type !== 'expire' && d.type !== 'cancel');
@@ -193,9 +193,9 @@ describe('planDispatch()の不変条件', () => {
 		);
 	});
 
-	it('取り消し要求済みのジョブはdispatchされない', () => {
+	it('取り消し要求済みのジョブはdispatchされない', async () => {
 		// 要求はreap後も保持、SCHEDULEDへ戻った後も投入なしでcancel(#95)
-		fc.assert(
+		await fc.assert(
 			fc.property(dispatchInput, input => {
 				const out = planDispatch(input);
 				const byId = activeById(input);
