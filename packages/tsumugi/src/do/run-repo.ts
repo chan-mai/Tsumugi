@@ -301,8 +301,9 @@ export class RunRepo {
 	existingNodeIds(ids: readonly string[]): Set<string> {
 		const existing = new Set<string>();
 		for (const part of chunk(ids, 1)) {
-			for (const row of this.#all<{ id: string }>(`SELECT id FROM node WHERE id IN (${placeholders(part.length)})`, ...part))
+			for (const row of this.#all<{ id: string }>(`SELECT id FROM node WHERE id IN (${placeholders(part.length)})`, ...part)) {
 				existing.add(row.id);
+			}
 		}
 		return existing;
 	}

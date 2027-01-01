@@ -62,8 +62,9 @@ function timedSegments(node: RunNode, now: number): Segment[] {
 	// 再試行待ちは直前の試行終了から
 	const queueStart = Math.max(node.queued_at, ...previous.map(s => s.end));
 	const queueEnd = node.started_at ?? latestEnd;
-	if (queueEnd > queueStart)
+	if (queueEnd > queueStart) {
 		segments.push({ kind: 'queued', start: queueStart, end: queueEnd, state: node.state, open: active && node.started_at === null });
+	}
 	if (node.started_at !== null) {
 		const current = node.attempts_log.find(a => a.started_at === node.started_at);
 		segments.push({
@@ -96,8 +97,9 @@ export function waterfallLayout(nodes: RunNode[], now: number, options: Waterfal
 		if (cached) return cached;
 		let own: Segment[];
 		// subflowは子runの時刻をAPIが設定
-		if (node.queued_at !== null) own = timedSegments(node, now);
-		else {
+		if (node.queued_at !== null) {
+			own = timedSegments(node, now);
+		} else {
 			const nested = (children.get(node.id) ?? []).flatMap(resolve);
 			// ノード作成時刻はrun開始時刻, 実行期間ではない
 			own =

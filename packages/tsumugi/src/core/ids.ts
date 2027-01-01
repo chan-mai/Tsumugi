@@ -95,8 +95,9 @@ export function assertValidFlow(flow: string): void {
 }
 
 export function formatRunId({ flow, localId }: RunAddress): string {
-	if (!FLOW_PATTERN.test(flow))
+	if (!FLOW_PATTERN.test(flow)) {
 		throw new InvalidRunIdError(`invalid flow name: ${JSON.stringify(flow)} (alphanumeric, hyphen and underscore only)`);
+	}
 	if (!LOCAL_ID_PATTERN.test(localId)) throw new InvalidRunIdError(`invalid localId: ${JSON.stringify(localId)}`);
 	return `${flow}:${localId}`;
 }

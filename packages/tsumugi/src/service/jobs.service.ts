@@ -61,8 +61,9 @@ export function createJobService<Env extends ServiceEnv>(
 					try {
 						return { ok: true, id: await enqueue(env, input) };
 					} catch (error) {
-						if (error instanceof InvalidJobIdError || error instanceof PayloadTooLargeError)
+						if (error instanceof InvalidJobIdError || error instanceof PayloadTooLargeError) {
 							return { ok: false, reason: 'invalid', message: error.message };
+						}
 						throw error;
 					}
 				}

@@ -58,8 +58,11 @@ function annotateHeadingIds(markdown: string): { text: string; ids: string[] } {
 		}
 		const marker = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
 		if (marker) {
-			if (!fence) fence = marker;
-			else if (marker.startsWith(fence)) fence = undefined;
+			if (!fence) {
+				fence = marker;
+			} else if (marker.startsWith(fence)) {
+				fence = undefined;
+			}
 			return line;
 		}
 		const heading = !fence && line.match(/^(#{1,6})\s+(.+?)\s*$/);
@@ -80,8 +83,11 @@ function localizeLinks(markdown: string, language: Language): string {
 		.map(line => {
 			const marker = line.match(/^\s*(`{3,}|~{3,})/)?.[1];
 			if (marker) {
-				if (!fence) fence = marker;
-				else if (marker.startsWith(fence)) fence = undefined;
+				if (!fence) {
+					fence = marker;
+				} else if (marker.startsWith(fence)) {
+					fence = undefined;
+				}
 				return line;
 			}
 			return fence ? line : line.replace(/\]\(\/(guide|reference)\//g, `](/${language}/$1/`);

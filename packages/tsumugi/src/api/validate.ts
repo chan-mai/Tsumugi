@@ -139,8 +139,9 @@ export function validatePolicy(body: unknown): { input: UpdatePolicyInput } | { 
 	for (const name of ['rate', 'perKeyRate'] as const) {
 		if (!(name in raw)) continue;
 		const value = raw[name];
-		if (value === null) input[name] = null;
-		else {
+		if (value === null) {
+			input[name] = null;
+		} else {
 			if (typeof value !== 'object') return { error: `${name} must be an object or null` };
 			const { tokens, intervalMs } = value as Record<string, unknown>;
 			if (typeof tokens !== 'number' || !Number.isInteger(tokens) || tokens < 0) {

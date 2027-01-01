@@ -24,8 +24,11 @@ export function detectWranglerConfig(deps: CliDeps): WranglerConfig | undefined 
 
 const stringEnd = (content: string, start: number): number => {
 	for (let i = start + 1; i < content.length; i += 1) {
-		if (content[i] === '\\') i += 1;
-		else if (content[i] === '"') return i;
+		if (content[i] === '\\') {
+			i += 1;
+		} else if (content[i] === '"') {
+			return i;
+		}
 	}
 	return content.length;
 };

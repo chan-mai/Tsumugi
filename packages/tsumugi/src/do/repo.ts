@@ -160,8 +160,11 @@ export class JobRepo {
 		}
 		const inserted = this.#first<{ seq: number }>(`INSERT INTO outbox (job_id, snapshot) VALUES (?, ?) RETURNING seq`, id, snapshot);
 		this.writes++;
-		if (inserted && !terminal) this.#pendingOutbox.set(id, inserted.seq);
-		else this.#pendingOutbox.delete(id);
+		if (inserted && !terminal) {
+			this.#pendingOutbox.set(id, inserted.seq);
+		} else {
+			this.#pendingOutbox.delete(id);
+		}
 		return { row, attempts };
 	}
 

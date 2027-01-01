@@ -103,8 +103,11 @@ function excerpt(content: string): string {
 			const start = Math.max(0, index - 40);
 			const end = Math.min(content.length, index + term.length + 60);
 			const last = windows.at(-1);
-			if (last && start <= last[1]) last[1] = Math.max(last[1], end);
-			else windows.push([start, end]);
+			if (last && start <= last[1]) {
+				last[1] = Math.max(last[1], end);
+			} else {
+				windows.push([start, end]);
+			}
 			index = lower.indexOf(term, end);
 		}
 	}

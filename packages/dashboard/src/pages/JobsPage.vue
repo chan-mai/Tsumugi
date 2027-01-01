@@ -154,8 +154,9 @@ function sortBy(column: string) {
 	const next = SORTABLE.find(key => key === column);
 	if (!next) return;
 	filter(() => {
-		if (sort.value === next) order.value = order.value === 'desc' ? 'asc' : 'desc';
-		else {
+		if (sort.value === next) {
+			order.value = order.value === 'desc' ? 'asc' : 'desc';
+		} else {
 			sort.value = next;
 			order.value = 'desc';
 		}
