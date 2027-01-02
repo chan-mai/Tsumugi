@@ -94,9 +94,13 @@ function showMore(parent: string) {
 }
 
 function open(row: NodeRow) {
-	if (row.node.job_id) emit('select', row.node.job_id);
-	else if (row.node.child_run_id) emit('run', row.node.child_run_id);
-	else if (row.childCount > 0) toggle(row.node.id);
+	if (row.node.job_id) {
+		emit('select', row.node.job_id);
+	} else if (row.node.child_run_id) {
+		emit('run', row.node.child_run_id);
+	} else if (row.childCount > 0) {
+		toggle(row.node.id);
+	}
 }
 
 const hovered = ref<NodeRow | null>(null);

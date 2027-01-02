@@ -209,8 +209,11 @@ export function runLayout(nodes: readonly RunNode[], measured?: ReadonlyMap<stri
 	for (const node of nodes) {
 		if (node.parent === null) continue;
 		const siblings = byParent.get(node.parent);
-		if (siblings) siblings.push(node);
-		else byParent.set(node.parent, [node]);
+		if (siblings) {
+			siblings.push(node);
+		} else {
+			byParent.set(node.parent, [node]);
+		}
 	}
 	const childrenOf = (id: string) => byParent.get(id) ?? [];
 

@@ -412,10 +412,15 @@ export function createRunClass({ flows, bindings, settings = {}, failureBinding,
 				projected >= PROJECTION_LIMIT ||
 				settled.decisions.some(decision => !waiting.has(decision.id)) ||
 				this.repo.hasOutbox();
-			if (hasMore) await this.#armAlarm(now);
-			else if (!notified) await this.#armAlarm(now + NOTIFY_RETRY_MS);
-			else if (settled.state === 'RUNNING') await this.#armDeadline(now);
-			else await this.#armSweep(now);
+			if (hasMore) {
+				await this.#armAlarm(now);
+			} else if (!notified) {
+				await this.#armAlarm(now + NOTIFY_RETRY_MS);
+			} else if (settled.state === 'RUNNING') {
+				await this.#armDeadline(now);
+			} else {
+				await this.#armSweep(now);
+			}
 		}
 
 		// flow定義の消失は待機で解決不可, 理由を記録しFAILEDへ(ADR-0030)
@@ -426,9 +431,13 @@ export function createRunClass({ flows, bindings, settings = {}, failureBinding,
 			// 親への通知と削除は通常の決着と同手順, 省略時は親ノードとDOが残存
 			const notified = await this.#notifyParent(now);
 			if (notified && (await this.#sweep(now))) return;
-			if (projected >= PROJECTION_LIMIT || this.repo.hasOutbox()) await this.#armAlarm(now);
-			else if (!notified) await this.#armAlarm(now + NOTIFY_RETRY_MS);
-			else await this.#armSweep(now);
+			if (projected >= PROJECTION_LIMIT || this.repo.hasOutbox()) {
+				await this.#armAlarm(now);
+			} else if (!notified) {
+				await this.#armAlarm(now + NOTIFY_RETRY_MS);
+			} else {
+				await this.#armSweep(now);
+			}
 		}
 
 		// 投入と子runの起動, 戻り値は投影対象のノード

@@ -26,8 +26,11 @@ export function groupByShard(jobIds: readonly string[]): { groups: Map<string, s
 			continue;
 		}
 		const bucket = groups.get(name);
-		if (bucket) bucket.push(jobId);
-		else groups.set(name, [jobId]);
+		if (bucket) {
+			bucket.push(jobId);
+		} else {
+			groups.set(name, [jobId]);
+		}
 	}
 	return { groups, invalid };
 }

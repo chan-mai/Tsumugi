@@ -452,7 +452,7 @@ export class TsumugiJobShard extends DurableObject<ShardEnv> {
 		// 初回成功はジョブ行から導出可能で記録省略, 常時記録は書き込み1回増
 		const worthRecording = !outcome.ok || attempts > 1;
 		// 遷移でクリアされるdispatched_atを遷移前に記録
-		if (worthRecording)
+		if (worthRecording) {
 			this.#recordAttempt(
 				jobId,
 				attempts,
@@ -461,6 +461,7 @@ export class TsumugiJobShard extends DurableObject<ShardEnv> {
 				now,
 				outcome.ok ? null : (outcome.error ?? null),
 			);
+		}
 
 		if (outcome.ok) {
 			// 成功も試行数に計上, 未計上だと完了ジョブが0回
@@ -577,8 +578,9 @@ export class TsumugiJobShard extends DurableObject<ShardEnv> {
 		if (!row || row.state !== 'QUEUED' || row.attempts + 1 !== attempt) return;
 		// 投影用alarm, 無いと表示がreaper期限まで遅延
 		// 無応答判定は実行開始起点, Queues滞留時間を除外
-		if (this.repo.compareAndSet(jobId, ['QUEUED'], 'RUNNING', { now, heartbeatAt: now }))
+		if (this.repo.compareAndSet(jobId, ['QUEUED'], 'RUNNING', { now, heartbeatAt: now })) {
 			await this.#armAlarm(now + PROGRESS_PROJECTION_DELAY_MS);
+		}
 	}
 
 	/** consumerからの実行開始前の期限切れ報告(ADR-0047), Queues滞留分も対象 */
@@ -661,8 +663,11 @@ export class TsumugiJobShard extends DurableObject<ShardEnv> {
 		for (const jobId of jobIds) {
 			// cancelの要求受理分もok, 確定は読み取りモデルで判別(ADR-0052)
 			const result = action === 'retry' ? this.#retryOne(jobId, now) : this.#cancelOne(jobId, now);
-			if (result.ok) ok.push(jobId);
-			else failed.push({ id: jobId, reason: result.reason });
+			if (result.ok) {
+				ok.push(jobId);
+			} else {
+				failed.push({ id: jobId, reason: result.reason });
+			}
 		}
 
 		if (ok.length > 0) await this.#armAlarm(now);
@@ -834,8 +839,9 @@ export class TsumugiJobShard extends DurableObject<ShardEnv> {
 		// 範囲内の投入可能見込み, キートークンは未読のため不足扱い
 		let dispatchable = ready.get(null) ?? 0;
 		if (perKeyRate === null) {
-			for (const [key, n] of ready)
+			for (const [key, n] of ready) {
 				if (key !== null && !skip.has(key)) dispatchable += Math.min(n, perKeyConcurrency - (inFlight.get(key) ?? 0));
+			}
 		}
 		if (dispatchable >= budget) return { jobs: [], more: false };
 		const { jobs: extra, nextAfter } = this.repo.keyHeads(now, {
@@ -888,8 +894,11 @@ export class TsumugiJobShard extends DurableObject<ShardEnv> {
 		for (const row of rows) {
 			const events = groups.get(row.run_id);
 			const event = JSON.parse(row.event) as NodeEvent;
-			if (events) events.push(event);
-			else groups.set(row.run_id, [event]);
+			if (events) {
+				events.push(event);
+			} else {
+				groups.set(row.run_id, [event]);
+			}
 		}
 
 		await Promise.all([...groups].map(([runId, events]) => namespace.get(namespace.idFromName(runId)).notify(events)));

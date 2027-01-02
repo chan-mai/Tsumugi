@@ -66,8 +66,9 @@ const error = (message: string) => ({ error: message }) satisfies ErrorResponse;
 
 // goneは410, 未作成と保持期間後の削除は区別不能, 状態違いの409とは利用者の対応が異なる
 function mutationResponse(outcome: MutationOutcome, subject: 'job' | 'run') {
-	if (outcome.ok)
+	if (outcome.ok) {
 		return { body: { ok: true, ...(outcome.requested ? { requested: true } : {}) } satisfies MutationResponse, status: 200 } as const;
+	}
 	switch (outcome.reason) {
 		case 'gone':
 			return { body: error(`${subject} not found: it does not exist or was removed after the retention period`), status: 410 } as const;

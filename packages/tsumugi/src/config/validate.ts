@@ -61,9 +61,12 @@ export function validateConfig(env: Record<string, unknown>, config: ValidateInp
 	for (const [name, entry] of Object.entries(config.performers)) {
 		if (!isRemoteRef(entry)) continue;
 		const service = env[name] as { perform?: unknown } | undefined;
-		if (absent(service)) missing.push({ kind: 'service', name, reason: 'absent' });
-		// 非performerも実行時まで未発覚, 不足扱い
-		else if (typeof service?.perform !== 'function') missing.push({ kind: 'service', name, reason: 'invalid' });
+		if (absent(service)) {
+			missing.push({ kind: 'service', name, reason: 'absent' });
+		} else if (typeof service?.perform !== 'function') {
+			// 非performerも実行時まで未発覚, 不足扱い
+			missing.push({ kind: 'service', name, reason: 'invalid' });
+		}
 	}
 
 	return missing.length === 0 ? { ok: true } : { ok: false, missing };

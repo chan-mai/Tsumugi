@@ -99,8 +99,11 @@ export function advance({ nodes, cancelling, aborted = false }: AdvanceInput): A
 	for (const node of nodes) {
 		if (node.parent === null) continue;
 		const siblings = children.get(node.parent);
-		if (siblings) siblings.push(node);
-		else children.set(node.parent, [node]);
+		if (siblings) {
+			siblings.push(node);
+		} else {
+			children.set(node.parent, [node]);
+		}
 	}
 
 	const settledMemo = new Map<string, boolean>();
@@ -151,9 +154,12 @@ export function advance({ nodes, cancelling, aborted = false }: AdvanceInput): A
 
 		if (halting) {
 			// ジョブのノードは終端までSCHEDULED, 投入済みジョブにも取り消し要求(ADR-0052)
-			if (node.state === 'PENDING' || node.state === 'SCHEDULED') decisions.push({ type: 'cancel', id: node.id });
-			// 子runは実行中も取り消し, 親終了後の継続実行防止
-			else if (node.subflow && node.state === 'RUNNING') decisions.push({ type: 'cancel', id: node.id });
+			if (node.state === 'PENDING' || node.state === 'SCHEDULED') {
+				decisions.push({ type: 'cancel', id: node.id });
+			} else if (node.subflow && node.state === 'RUNNING') {
+				// 子runは実行中も取り消し, 親終了後の継続実行防止
+				decisions.push({ type: 'cancel', id: node.id });
+			}
 			continue;
 		}
 
@@ -170,9 +176,13 @@ export function advance({ nodes, cancelling, aborted = false }: AdvanceInput): A
 
 			// failureは1つ以上の失敗が条件, SKIPPEDは経路の不選択で後処理不要(ADR-0041)
 			const ready = node.trigger === 'always' ? true : node.trigger === 'failure' ? settledDeps.some(failed) : settledDeps.every(succeeded);
-			if (!ready) decisions.push({ type: 'skip', id: node.id, reason: reasonOf(node.trigger) });
-			else if (node.container) decisions.push({ type: 'expand', id: node.id });
-			else decisions.push({ type: node.subflow ? 'startRun' : 'start', id: node.id });
+			if (!ready) {
+				decisions.push({ type: 'skip', id: node.id, reason: reasonOf(node.trigger) });
+			} else if (node.container) {
+				decisions.push({ type: 'expand', id: node.id });
+			} else {
+				decisions.push({ type: node.subflow ? 'startRun' : 'start', id: node.id });
+			}
 		}
 	}
 
